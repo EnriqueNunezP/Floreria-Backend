@@ -1,56 +1,74 @@
 package com.floreria.backend_floreria.controller;
 
+import com.floreria.backend_floreria.config.OpenApiConfig;
 import com.floreria.backend_floreria.model.Categoria;
-import com.floreria.backend_floreria.repository.CategoriaRepository;
+import com.floreria.backend_floreria.service.CategoriaService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/categorias")
-@CrossOrigin(origins = "http://localhost:3000")
+@Tag(name = "Categorías", description = "CRUD de categorías. Lectura pública; crear/editar/eliminar solo ADMIN")
 public class CategoriaController {
 
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaService categoriaService;
 
-    public CategoriaController(CategoriaRepository categoriaRepository) {
-        this.categoriaRepository = categoriaRepository;
+    public CategoriaController(CategoriaService categoriaService) {
+        this.categoriaService = categoriaService;
     }
 
     @GetMapping
+    @Operation(summary = "Listar categorías (público)")
+    @ApiResponse(responseCode = "200", description = "Lista de categorías")
     public List<Categoria> listar() {
-        return categoriaRepository.findAll();
+        return categoriaService.listar();
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Obtener categoría por id (público)")
+    @ApiResponse(responseCode = "200", description = "Categoría encontrada")
+    @ApiResponse(responseCode = "404", description = "No existe")
     public Categoria obtenerPorId(@PathVariable Long id) {
-        return categoriaRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Categoría no encontrada"));
+        return categoriaService.obtener(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Categoria crear(@RequestBody Categoria categoria) {
-        return categoriaRepository.save(categoria);
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @Operation(summary = "Crear categoría (ADMIN)")
+    @ApiResponse(responseCode = "201", description = "Creada")
+    @ApiResponse(responseCode = "400", description = "Datos inválidos")
+    @ApiResponse(responseCode = "401", description = "Sin token")
+    @ApiResponse(responseCode = "403", description = "Rol sin permiso")
+    @ApiResponse(responseCode = "409", description = "Nombre duplicado")
+    public Categoria crear(@Valid @RequestBody Categoria categoria) {
+        return categoriaService.crear(categoria);
     }
 
     @PutMapping("/{id}")
-    public Categoria actualizar(@PathVariable Long id, @RequestBody Categoria datos) {
-        Categoria existente = categoriaRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Categoría no encontrada"));
-        existente.setNombre(datos.getNombre());
-        existente.setDescripcion(datos.getDescripcion());
-        return categoriaRepository.save(existente);
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @Operation(summary = "Actualizar categoría (ADMIN)")
+    @ApiResponse(responseCode = "200", description = "Actualizada")
+    @ApiResponse(responseCode = "404", description = "No existe")
+    public Categoria actualizar(@PathVariable Long id, @Valid @RequestBody Categoria datos) {
+        return categoriaService.actualizar(id, datos);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @Operation(summary = "Eliminar categoría (ADMIN)", description = "No permite eliminar si tiene productos asociados.")
+    @ApiResponse(responseCode = "204", description = "Eliminada")
+    @ApiResponse(responseCode = "404", description = "No existe")
+    @ApiResponse(responseCode = "409", description = "Tiene productos asociados")
     public void eliminar(@PathVariable Long id) {
-        if (!categoriaRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Categoría no encontrada");
-        }
-        categoriaRepository.deleteById(id);
+        categoriaService.eliminar(id);
     }
 }

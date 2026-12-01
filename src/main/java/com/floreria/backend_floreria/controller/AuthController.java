@@ -1,89 +1,90 @@
 package com.floreria.backend_floreria.controller;
 
 import com.floreria.backend_floreria.config.JwtUtil;
+import com.floreria.backend_floreria.config.OpenApiConfig;
+import com.floreria.backend_floreria.dto.AuthResponse;
+import com.floreria.backend_floreria.dto.LoginRequest;
+import com.floreria.backend_floreria.dto.RegistroRequest;
+import com.floreria.backend_floreria.exception.ReglaNegocioException;
 import com.floreria.backend_floreria.model.Usuario;
-import com.floreria.backend_floreria.repository.UsuarioRepository;
+import com.floreria.backend_floreria.service.UsuarioService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-@CrossOrigin(origins = "http://localhost:3000")
+@Tag(name = "Autenticación", description = "Login, registro de clientes y renovación de token JWT")
 public class AuthController {
 
-    private static final List<String> ROLES_VALIDOS = List.of("ADMIN", "VENDEDOR", "CLIENTE");
-
-    private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final UsuarioService usuarioService;
     private final JwtUtil jwtUtil;
 
-    public AuthController(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
-        this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = passwordEncoder;
+    public AuthController(UsuarioService usuarioService, JwtUtil jwtUtil) {
+        this.usuarioService = usuarioService;
         this.jwtUtil = jwtUtil;
     }
 
-    @PostMapping("/registro")
-    public ResponseEntity<?> registrar(@RequestBody Usuario request) {
-        if (request.getEmail() == null || request.getEmail().isBlank()
-                || request.getPassword() == null || request.getPassword().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Email y contraseña obligatorios"));
-        }
-
-        if (usuarioRepository.findByEmail(request.getEmail().trim()).isPresent()) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "El correo ya está registrado"));
-        }
-
-        String rolSolicitado = request.getRol() != null ? request.getRol().trim().toUpperCase() : "CLIENTE";
-        String rolFinal = ROLES_VALIDOS.contains(rolSolicitado) ? rolSolicitado : "CLIENTE";
-
-        Usuario nuevo = new Usuario();
-        nuevo.setNombre(request.getNombre() != null && !request.getNombre().isBlank()
-                ? request.getNombre().trim()
-                : "Usuario Florería");
-        nuevo.setEmail(request.getEmail().trim());
-        nuevo.setPassword(passwordEncoder.encode(request.getPassword()));
-        nuevo.setRol(rolFinal);
-
-        Usuario guardado = usuarioRepository.save(nuevo);
-        String token = jwtUtil.generarToken(guardado.getEmail(), guardado.getRol());
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
-                "token", token,
-                "email", guardado.getEmail(),
-                "nombre", guardado.getNombre(),
-                "rol", guardado.getRol()
-        ));
+    @PostMapping("/login")
+    @Operation(summary = "Iniciar sesión", description = "Valida email y contraseña (BCrypt) y entrega un token JWT con el rol del usuario.")
+    @ApiResponse(responseCode = "200", description = "Login correcto, devuelve el token")
+    @ApiResponse(responseCode = "400", description = "Faltan datos")
+    @ApiResponse(responseCode = "401", description = "Credenciales inválidas")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        Usuario usuario = usuarioService.buscarPorEmail(request.email())
+                .filter(u -> usuarioService.passwordCorrecta(u, request.password()))
+                .orElseThrow(() -> new ReglaNegocioException("Credenciales inválidas", HttpStatus.UNAUTHORIZED));
+        return construirRespuesta(usuario);
     }
 
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> credenciales) {
-        String email = credenciales.get("email");
-        String password = credenciales.get("password");
+    @PostMapping("/registro")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Registrar cliente", description = "Crea una cuenta con rol CLIENTE y devuelve su token. El rol no se puede elegir.")
+    @ApiResponse(responseCode = "201", description = "Usuario creado")
+    @ApiResponse(responseCode = "400", description = "Datos inválidos")
+    @ApiResponse(responseCode = "409", description = "El correo ya está registrado")
+    public AuthResponse registrar(@Valid @RequestBody RegistroRequest request) {
+        Usuario nuevo = usuarioService.registrarCliente(request);
+        return construirRespuesta(nuevo);
+    }
 
-        if (email == null || password == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Debes enviar email y password"));
-        }
+    @PostMapping("/refresh")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @Operation(summary = "Renovar token", description = "Con un token aún válido, entrega uno nuevo con la expiración extendida. Toma el rol actualizado desde la BD.")
+    @ApiResponse(responseCode = "200", description = "Token renovado")
+    @ApiResponse(responseCode = "401", description = "Token ausente, inválido o expirado")
+    public AuthResponse refresh(Authentication authentication) {
+        Usuario usuario = usuarioActual(authentication);
+        return construirRespuesta(usuario);
+    }
 
-        Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email.trim());
-        if (usuarioOpt.isEmpty() || !passwordEncoder.matches(password, usuarioOpt.get().getPassword())) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Credenciales inválidas"));
-        }
+    @GetMapping("/me")
+    @SecurityRequirement(name = OpenApiConfig.BEARER)
+    @Operation(summary = "Usuario actual", description = "Devuelve los datos del usuario dueño del token (el frontend lo usa para validar la sesión al recargar).")
+    @ApiResponse(responseCode = "200", description = "Datos del usuario")
+    @ApiResponse(responseCode = "401", description = "Token ausente, inválido o expirado")
+    public Usuario me(Authentication authentication) {
+        return usuarioActual(authentication);
+    }
 
-        Usuario usuario = usuarioOpt.get();
+    private Usuario usuarioActual(Authentication authentication) {
+        return usuarioService.buscarPorEmail(authentication.getName())
+                .orElseThrow(() -> new ReglaNegocioException("El usuario del token ya no existe", HttpStatus.UNAUTHORIZED));
+    }
+
+    private AuthResponse construirRespuesta(Usuario usuario) {
         String token = jwtUtil.generarToken(usuario.getEmail(), usuario.getRol());
-
-        return ResponseEntity.ok(Map.of(
-                "token", token,
-                "email", usuario.getEmail(),
-                "nombre", usuario.getNombre(),
-                "rol", usuario.getRol()
-        ));
+        return new AuthResponse(
+                token,
+                jwtUtil.extraerExpiracion(token),
+                usuario.getId(),
+                usuario.getNombre(),
+                usuario.getEmail(),
+                usuario.getRol());
     }
 }
