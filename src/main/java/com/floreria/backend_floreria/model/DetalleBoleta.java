@@ -3,6 +3,11 @@ package com.floreria.backend_floreria.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
+/**
+ * Línea de una boleta: qué producto, cuántas unidades y a qué precio
+ * se vendió (el precio se guarda para mantener el histórico aunque
+ * el producto cambie de precio después).
+ */
 @Entity
 @Table(name = "DETALLE_BOLETA")
 public class DetalleBoleta {

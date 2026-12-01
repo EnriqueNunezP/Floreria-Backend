@@ -3,6 +3,10 @@ package com.floreria.backend_floreria.model;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
+/**
+ * Usuario del sistema. El rol define los permisos:
+ * ADMIN (acceso total), VENDEDOR (ve productos y órdenes), CLIENTE (solo tienda).
+ */
 @Entity
 @Table(name = "USUARIO")
 public class Usuario {
@@ -17,6 +21,7 @@ public class Usuario {
     @Column(nullable = false, unique = true)
     private String email;
 
+    /** Hash BCrypt. Nunca se envía en las respuestas JSON (solo escritura). */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(nullable = false)
     private String password;

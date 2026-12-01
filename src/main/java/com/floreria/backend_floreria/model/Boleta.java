@@ -1,13 +1,22 @@
 package com.floreria.backend_floreria.model;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Boleta (orden de compra). La genera un USUARIO y contiene
+ * uno o más DETALLE_BOLETA.
+ */
 @Entity
 @Table(name = "BOLETA")
 public class Boleta {
+
+    public static final String ESTADO_COMPLETADA = "COMPLETADA";
+    public static final String ESTADO_ENVIADA = "ENVIADA";
+    public static final String ESTADO_ANULADA = "ANULADA";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -20,16 +29,21 @@ public class Boleta {
     private Integer total;
 
     @Column(nullable = false)
-    private String estado = "COMPLETADA";
+    private String estado = ESTADO_COMPLETADA;
 
     @ManyToOne
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
 
-    @OneToMany(mappedBy = "boleta", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "boleta", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<DetalleBoleta> detalles = new ArrayList<>();
 
     public Boleta() {}
+
+    public void agregarDetalle(DetalleBoleta detalle) {
+        detalle.setBoleta(this);
+        this.detalles.add(detalle);
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
