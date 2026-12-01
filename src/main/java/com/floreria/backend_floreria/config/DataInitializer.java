@@ -11,16 +11,22 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+/**
+ * Datos iniciales para poder probar el sistema apenas se levanta:
+ *  - Un usuario por cada rol (ADMIN, VENDEDOR, CLIENTE).
+ *  - Categorías Flores, Ofertas y Regalos con sus productos.
+ * Cada registro se crea solo si no existe: así los cambios hechos desde
+ * el panel admin (stock, precios) no se pisan al reiniciar el backend.
+ * Las imágenes (/productos/*.jpg) están en la carpeta public del frontend.
+ */
 @Configuration
 public class DataInitializer {
 
     @Bean
-    public CommandLineRunner initData(
-            UsuarioRepository usuarioRepository,
-            CategoriaRepository categoriaRepository,
-            ProductoRepository productoRepository,
-            PasswordEncoder passwordEncoder
-    ) {
+    public CommandLineRunner cargarDatosIniciales(UsuarioRepository usuarioRepository,
+                                                  CategoriaRepository categoriaRepository,
+                                                  ProductoRepository productoRepository,
+                                                  PasswordEncoder passwordEncoder) {
         return args -> {
             // ---------- Usuarios de demostración ----------
             crearUsuarioSiNoExiste(usuarioRepository, passwordEncoder,
@@ -31,120 +37,81 @@ public class DataInitializer {
                     "Cliente Florería", "cliente@floreria.cl", "Cliente1234*", "CLIENTE");
 
             // ---------- Categorías ----------
-            Categoria catFlores = obtenerOCrearCategoria(categoriaRepository,
+            Categoria flores = obtenerOCrearCategoria(categoriaRepository,
                     "Flores", "Solo flores frescas y ramos clásicos");
-            Categoria catOfertas = obtenerOCrearCategoria(categoriaRepository,
+            Categoria ofertas = obtenerOCrearCategoria(categoriaRepository,
                     "Ofertas", "Flores con agregado de bombones y promos especiales");
-            Categoria catRegalos = obtenerOCrearCategoria(categoriaRepository,
+            Categoria regalos = obtenerOCrearCategoria(categoriaRepository,
                     "Regalos", "Rosas eternas, peluches florales y detalles para regalar");
 
             // ---------- Flores ----------
-            crearProductoSiNoExiste(productoRepository,
-                    "Ramo de 12 Rosas Rojas",
+            crearProductoSiNoExiste(productoRepository, "Ramo de 12 Rosas Rojas",
                     "Solo flores frescas seleccionadas con follaje verde y envoltura cuidada.",
-                    22990, 20, "/productos/rosas-rojas.jpg", catFlores);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Bouquet de Tulipanes Frescos",
+                    22990, 20, "/productos/rosas-rojas.jpg", flores);
+            crearProductoSiNoExiste(productoRepository, "Bouquet de Tulipanes Frescos",
                     "Solo flores de temporada en tonos vibrantes para regalar.",
-                    19990, 15, "/productos/tulipanes.jpg", catFlores);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Ramo de 6 Girasoles",
+                    19990, 15, "/productos/tulipanes.jpg", flores);
+            crearProductoSiNoExiste(productoRepository, "Ramo de 6 Girasoles",
                     "Girasoles frescos con papel kraft y lazo, llenos de alegría y color.",
-                    17990, 14, "/productos/girasoles.jpg", catFlores);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Ramo de Lilium Blancos",
+                    17990, 14, "/productos/girasoles.jpg", flores);
+            crearProductoSiNoExiste(productoRepository, "Ramo de Lilium Blancos",
                     "Elegantes lilium blancos de aroma suave, ideales para ocasiones especiales.",
-                    21990, 10, "/productos/lilium.jpg", catFlores);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Gerbera Rosada en Florero",
+                    21990, 10, "/productos/lilium.jpg", flores);
+            crearProductoSiNoExiste(productoRepository, "Gerbera Rosada en Florero",
                     "Una gerbera rosada fresca presentada en un pequeño florero de vidrio.",
-                    12990, 25, "/productos/gerbera.jpg", catFlores);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Ramo Primaveral Mixto",
+                    12990, 25, "/productos/gerbera.jpg", flores);
+            crearProductoSiNoExiste(productoRepository, "Ramo Primaveral Mixto",
                     "Mezcla de flores de estación en tonos pasteles con follaje decorativo.",
-                    24990, 12, "/productos/primaveral.jpg", catFlores);
+                    24990, 12, "/productos/primaveral.jpg", flores);
 
             // ---------- Ofertas (flores + bombones) ----------
-            crearProductoSiNoExiste(productoRepository,
-                    "Ramo 6 Rosas + Caja de Bombones",
+            crearProductoSiNoExiste(productoRepository, "Ramo 6 Rosas + Caja de Bombones",
                     "Rosas frescas acompañadas de caja de bombones de chocolate.",
-                    27990, 12, "/productos/rosas-bombones.jpg", catOfertas);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Caja Corazón con Rosas y Bombones",
+                    27990, 12, "/productos/rosas-bombones.jpg", ofertas);
+            crearProductoSiNoExiste(productoRepository, "Caja Corazón con Rosas y Bombones",
                     "Arreglo floral en caja especial con bombones dorados incluidos.",
-                    32390, 10, "/productos/caja-corazon.jpg", catOfertas);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Gerbera con Caja de Bombones",
+                    32390, 10, "/productos/caja-corazon.jpg", ofertas);
+            crearProductoSiNoExiste(productoRepository, "Gerbera con Caja de Bombones",
                     "Una gerbera fresca con lazo y una caja de bombones para sorprender.",
-                    17290, 18, "/productos/gerbera-bombones.jpg", catOfertas);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Cartera con 6 Rosas y Bombones",
+                    17290, 18, "/productos/gerbera-bombones.jpg", ofertas);
+            crearProductoSiNoExiste(productoRepository, "Cartera con 6 Rosas y Bombones",
                     "Cartera decorativa con seis rosas rojas, gypsophila y bombones.",
-                    31090, 8, "/productos/cartera-rosas.jpg", catOfertas);
+                    31090, 8, "/productos/cartera-rosas.jpg", ofertas);
 
             // ---------- Regalos ----------
-            crearProductoSiNoExiste(productoRepository,
-                    "Caja de 20 Rosas de Jabón",
+            crearProductoSiNoExiste(productoRepository, "Caja de 20 Rosas de Jabón",
                     "Rosas de jabón aromáticas en caja, un detalle que dura para siempre.",
-                    33490, 9, "/productos/rosas-jabon.jpg", catRegalos);
-
-            crearProductoSiNoExiste(productoRepository,
-                    "Osito de Rosas Rosadas",
+                    33490, 9, "/productos/rosas-jabon.jpg", regalos);
+            crearProductoSiNoExiste(productoRepository, "Osito de Rosas Rosadas",
                     "Osito hecho con rosas artificiales rosadas, presentado en caja negra.",
-                    29990, 7, "/productos/osito-rosas.jpg", catRegalos);
+                    29990, 7, "/productos/osito-rosas.jpg", regalos);
         };
     }
 
-    private void crearUsuarioSiNoExiste(
-            UsuarioRepository repo,
-            PasswordEncoder encoder,
-            String nombre,
-            String email,
-            String passwordPlana,
-            String rol
-    ) {
+    private void crearUsuarioSiNoExiste(UsuarioRepository repo, PasswordEncoder encoder,
+                                        String nombre, String email, String password, String rol) {
         if (repo.findByEmail(email).isEmpty()) {
             Usuario u = new Usuario();
             u.setNombre(nombre);
             u.setEmail(email);
-            u.setPassword(encoder.encode(passwordPlana));
+            u.setPassword(encoder.encode(password));
             u.setRol(rol);
             repo.save(u);
         }
     }
 
     private Categoria obtenerOCrearCategoria(CategoriaRepository repo, String nombre, String descripcion) {
-        return repo.findAll().stream()
-                .filter(c -> nombre.equalsIgnoreCase(c.getNombre()))
-                .findFirst()
-                .orElseGet(() -> {
-                    Categoria c = new Categoria();
-                    c.setNombre(nombre);
-                    c.setDescripcion(descripcion);
-                    return repo.save(c);
-                });
+        return repo.findByNombreIgnoreCase(nombre).orElseGet(() -> {
+            Categoria c = new Categoria();
+            c.setNombre(nombre);
+            c.setDescripcion(descripcion);
+            return repo.save(c);
+        });
     }
 
-    // Solo crea el producto si no existe: así el stock y los precios que cambies
-    // desde el panel admin NO se pisan al reiniciar el backend.
-    private void crearProductoSiNoExiste(
-            ProductoRepository repo,
-            String nombre,
-            String descripcion,
-            int precio,
-            int stock,
-            String imagen,
-            Categoria categoria
-    ) {
-        if (repo.findByNombre(nombre).isPresent()) {
+    private void crearProductoSiNoExiste(ProductoRepository repo, String nombre, String descripcion,
+                                         int precio, int stock, String imagen, Categoria categoria) {
+        if (repo.existsByNombreIgnoreCase(nombre)) {
             return;
         }
         Producto p = new Producto();
